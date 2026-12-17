@@ -91,6 +91,7 @@ object FastCommandRouter {
     /** Returns the command if [raw] is a complete simple command, otherwise null. */
     fun parse(raw: String): FastCommand? {
         val t = Lexicon.clean(raw)
+        if ("spotify" in t) MusicRequest.parse(t, raw)?.let { return FastCommand.Spotify(it) }
         if (t.isEmpty()) return null
         GuideTopic.parse(t)?.let { return it }
         val words = t.split(' ')

@@ -26,6 +26,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.R
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
+import com.jarvis.assistant.apps.SpotifyAction
 import com.jarvis.assistant.apps.YouTubeAction
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.agent.AgentHost
@@ -59,6 +60,7 @@ import com.jarvis.assistant.router.AppMatcher
 import com.jarvis.assistant.router.FastActionExecutor
 import com.jarvis.assistant.router.FastCommand
 import com.jarvis.assistant.router.FastCommandRouter
+import com.jarvis.assistant.router.MusicRequest
 import com.jarvis.assistant.router.MemoryIntent
 import com.jarvis.assistant.router.MemoryIntentParser
 import com.jarvis.assistant.router.PhraseCorrector
@@ -757,7 +759,7 @@ class JarvisService : Service() {
         val explicitRoutine = resume || prefix != null
         val task = if (explicitRoutine) spoken else PhraseCorrector.apply(spoken, phraseMap)
         // Phrases about the tasks themselves are never tasks: "cancel", "stop that, open YouTube", "what are you doing".
-        when (val control = if (explicitRoutine) null else TaskControl.parse(task)) {
+        when (val control = if (explicitRoutine || task.trim().trimEnd('.', '!').equals("stop spotify", true)) null else TaskControl.parse(task)) {
             is TaskControl.Cancel -> { handleCancel(control.then); return }
             is TaskControl.Background -> { handleBackground(control.then); return }
             TaskControl.Status -> {
@@ -771,7 +773,11 @@ class JarvisService : Service() {
         }
         // A bare name must not intercept built-in commands such as "offline mode" or "forget my note".
         val memoryIntent = if (explicitRoutine) null else MemoryIntentParser.parse(task)
-        val parsed = if (!explicitRoutine && memoryIntent == null) FastCommandRouter.parse(task) else null
+        val parsed = if (!explicitRoutine && memoryIntent == null) {
+            FastCommandRouter.parse(task) ?: MusicRequest.followUp(task)
+                ?.takeIf { !locked && foregroundPackage() == SpotifyAction.PACKAGE }
+                ?.let { FastCommand.Spotify(it) }
+        } else null
         // "Search for X" right after "open YouTube" searches YouTube; in another app Jarvis opened, phone control searches it.
         val searchInApp = parsed is FastCommand.WebSearch && searchesAppInFront(parsed, task)
         val fast = when {

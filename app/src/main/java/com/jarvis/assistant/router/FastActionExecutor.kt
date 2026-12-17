@@ -145,6 +145,9 @@ class FastActionExecutor(
             Result(true, ok, if (ok) "The dialer is open with that number. Tap call to place it." else "I couldn't open the dialer.")
         }
         is FastCommand.CallContact -> callContact(cmd.name, canAct, asker)
+        is FastCommand.Spotify -> if (settings.aiMode == AiMode.OFFLINE && cmd.request.query.isNotEmpty())
+            Result(true, false, "Choose Auto or Online mode for Spotify search and device selection.")
+        else com.jarvis.assistant.apps.SpotifyAction(app, a11y, ::startIntent, canAct, recordStep).execute(cmd.request)
         is FastCommand.PlayYouTube -> if (settings.aiMode == AiMode.OFFLINE) Result(true, false, "YouTube search requires an online mode.") else playYouTube(cmd.query, recordStep, canAct)
         is FastCommand.TapText -> withPhoneControl { svc ->
             val msg = svc.tapByText(cmd.text, canAct)
